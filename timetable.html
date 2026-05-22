@@ -1,0 +1,1062 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>StudentOS — Daily Timetable</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #111118;
+    --surface2: #18181f;
+    --border: #2a2a38;
+    --accent: #7b6ef6;
+    --accent2: #f06fa0;
+    --accent3: #4ecdc4;
+    --accent4: #ffd166;
+    --text: #e8e8f0;
+    --muted: #6b6b88;
+    --green: #56cfb2;
+    --red: #f07070;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Background grid */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(123,110,246,0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(123,110,246,0.04) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .app { position: relative; z-index: 1; max-width: 1280px; margin: 0 auto; padding: 0 24px 80px; }
+
+  /* Header */
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 28px 0 32px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 36px;
+    flex-wrap: wrap;
+    gap: 16px;
+  }
+
+  .logo {
+    font-family: 'Syne', sans-serif;
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+  }
+
+  .logo span { color: var(--accent); }
+
+  .header-right {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+
+  .date-badge {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 16px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+
+  .date-badge strong { color: var(--accent); }
+
+  /* Day selector */
+  .day-nav {
+    display: flex;
+    gap: 6px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 6px;
+    margin-bottom: 36px;
+    overflow-x: auto;
+  }
+
+  .day-btn {
+    flex: 1;
+    min-width: 72px;
+    padding: 10px 8px;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--muted);
+    font-family: 'Syne', sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+    white-space: nowrap;
+    text-align: center;
+  }
+
+  .day-btn:hover { background: var(--surface2); color: var(--text); }
+  .day-btn.active {
+    background: var(--accent);
+    color: #fff;
+    box-shadow: 0 0 20px rgba(123,110,246,0.35);
+  }
+
+  .day-btn .day-name { display: block; font-size: 13px; }
+  .day-btn .day-num { display: block; font-size: 18px; font-weight: 800; margin-top: 2px; }
+
+  /* Main grid */
+  .main-grid {
+    display: grid;
+    grid-template-columns: 1fr 380px;
+    gap: 28px;
+  }
+
+  @media (max-width: 900px) {
+    .main-grid { grid-template-columns: 1fr; }
+  }
+
+  /* Section headers */
+  .section-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 18px;
+  }
+
+  .section-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .section-title .dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--accent);
+    animation: pulse 2s infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+
+  .badge {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 3px 10px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  /* Class cards */
+  .classes-list { display: flex; flex-direction: column; gap: 12px; }
+
+  .class-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 18px 20px;
+    display: grid;
+    grid-template-columns: 64px 1fr auto;
+    gap: 16px;
+    align-items: center;
+    transition: all 0.25s;
+    cursor: pointer;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .class-card::before {
+    content: '';
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 3px;
+    border-radius: 3px 0 0 3px;
+    background: var(--card-color, var(--accent));
+  }
+
+  .class-card:hover {
+    border-color: var(--card-color, var(--accent));
+    transform: translateY(-2px);
+    box-shadow: 0 8px 28px rgba(0,0,0,0.3);
+  }
+
+  .class-card.active-now {
+    background: var(--surface2);
+    border-color: var(--card-color, var(--accent));
+    box-shadow: 0 0 0 1px var(--card-color, var(--accent)),
+                0 8px 32px rgba(0,0,0,0.4);
+  }
+
+  .active-now-tag {
+    position: absolute;
+    top: 10px; right: 12px;
+    background: var(--green);
+    color: #000;
+    font-size: 10px;
+    font-weight: 600;
+    font-family: 'Syne', sans-serif;
+    padding: 2px 8px;
+    border-radius: 20px;
+    letter-spacing: 0.5px;
+  }
+
+  .class-time {
+    text-align: center;
+    line-height: 1.3;
+  }
+
+  .time-start {
+    font-size: 16px;
+    font-weight: 500;
+    color: var(--text);
+  }
+
+  .time-end {
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+
+  .class-info { min-width: 0; }
+
+  .class-name {
+    font-family: 'Syne', sans-serif;
+    font-size: 15px;
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .class-meta {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 4px;
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .class-meta span { display: flex; align-items: center; gap: 4px; }
+
+  .class-right { text-align: right; }
+
+  .class-type-tag {
+    font-size: 11px;
+    font-family: 'Syne', sans-serif;
+    font-weight: 600;
+    padding: 3px 10px;
+    border-radius: 20px;
+    background: rgba(255,255,255,0.06);
+    color: var(--muted);
+    border: 1px solid var(--border);
+    white-space: nowrap;
+  }
+
+  /* No classes */
+  .no-classes {
+    text-align: center;
+    padding: 60px 20px;
+    color: var(--muted);
+    font-size: 14px;
+  }
+
+  .no-classes .emoji { font-size: 40px; display: block; margin-bottom: 12px; }
+
+  /* Right panel */
+  .right-panel { display: flex; flex-direction: column; gap: 24px; }
+
+  /* Assignments panel */
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    overflow: hidden;
+  }
+
+  .panel-head {
+    padding: 18px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .panel-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 14px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .add-btn {
+    background: var(--accent);
+    border: none;
+    border-radius: 8px;
+    color: #fff;
+    font-family: 'Syne', sans-serif;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 6px 14px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .add-btn:hover {
+    background: #9a8ff8;
+    box-shadow: 0 0 16px rgba(123,110,246,0.4);
+  }
+
+  /* Assignment items */
+  .assignment-list { padding: 8px 0; max-height: 420px; overflow-y: auto; }
+
+  .assignment-list::-webkit-scrollbar { width: 4px; }
+  .assignment-list::-webkit-scrollbar-track { background: transparent; }
+  .assignment-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+  .assignment-item {
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--border);
+    display: grid;
+    grid-template-columns: 20px 1fr;
+    gap: 12px;
+    align-items: start;
+    transition: background 0.15s;
+  }
+
+  .assignment-item:last-child { border-bottom: none; }
+  .assignment-item:hover { background: var(--surface2); }
+
+  .check-box {
+    width: 18px; height: 18px;
+    border: 2px solid var(--border);
+    border-radius: 5px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    margin-top: 2px;
+    transition: all 0.2s;
+  }
+
+  .check-box.checked {
+    background: var(--green);
+    border-color: var(--green);
+  }
+
+  .check-box.checked::after {
+    content: '✓';
+    font-size: 11px;
+    color: #000;
+    font-weight: 700;
+  }
+
+  .assignment-content { min-width: 0; }
+
+  .assignment-title {
+    font-size: 13px;
+    color: var(--text);
+    line-height: 1.4;
+  }
+
+  .assignment-item.done .assignment-title {
+    text-decoration: line-through;
+    color: var(--muted);
+  }
+
+  .assignment-footer {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 5px;
+    flex-wrap: wrap;
+  }
+
+  .subject-tag {
+    font-size: 10px;
+    font-family: 'Syne', sans-serif;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 20px;
+    color: #fff;
+  }
+
+  .due-tag {
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .due-tag.urgent { color: var(--red); }
+
+  .del-btn {
+    background: none;
+    border: none;
+    color: var(--muted);
+    cursor: pointer;
+    font-size: 14px;
+    padding: 0 4px;
+    margin-left: auto;
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+
+  .assignment-item:hover .del-btn { opacity: 1; }
+  .del-btn:hover { color: var(--red); }
+
+  /* Stats cards */
+  .stats-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 16px;
+    text-align: center;
+  }
+
+  .stat-num {
+    font-family: 'Syne', sans-serif;
+    font-size: 32px;
+    font-weight: 800;
+    line-height: 1;
+  }
+
+  .stat-label {
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 4px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+
+  /* Progress bar */
+  .progress-wrap {
+    margin-top: 12px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 16px 20px;
+  }
+
+  .progress-label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    color: var(--muted);
+    margin-bottom: 8px;
+  }
+
+  .progress-bar {
+    height: 6px;
+    background: var(--surface2);
+    border-radius: 6px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+  }
+
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), var(--accent3));
+    border-radius: 6px;
+    transition: width 0.4s ease;
+  }
+
+  /* Modal */
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.75);
+    backdrop-filter: blur(6px);
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s;
+  }
+
+  .modal-overlay.open { opacity: 1; pointer-events: all; }
+
+  .modal {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 28px;
+    width: 100%;
+    max-width: 440px;
+    transform: translateY(20px);
+    transition: transform 0.25s;
+  }
+
+  .modal-overlay.open .modal { transform: translateY(0); }
+
+  .modal h2 {
+    font-family: 'Syne', sans-serif;
+    font-size: 18px;
+    font-weight: 800;
+    margin-bottom: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .modal h2 button {
+    background: none;
+    border: none;
+    color: var(--muted);
+    cursor: pointer;
+    font-size: 20px;
+    transition: color 0.15s;
+  }
+
+  .modal h2 button:hover { color: var(--text); }
+
+  .form-group { margin-bottom: 16px; }
+
+  .form-label {
+    display: block;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--muted);
+    margin-bottom: 6px;
+    font-family: 'Syne', sans-serif;
+    font-weight: 600;
+  }
+
+  .form-input {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 14px;
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    font-size: 13px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  .form-input:focus { border-color: var(--accent); }
+
+  select.form-input option { background: var(--surface2); }
+
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+  .submit-btn {
+    width: 100%;
+    padding: 12px;
+    background: var(--accent);
+    border: none;
+    border-radius: 10px;
+    color: #fff;
+    font-family: 'Syne', sans-serif;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s;
+    margin-top: 8px;
+  }
+
+  .submit-btn:hover { background: #9a8ff8; box-shadow: 0 0 20px rgba(123,110,246,0.4); }
+
+  /* Timeline dot for current time */
+  .time-indicator {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 11px;
+    color: var(--green);
+    margin-bottom: 16px;
+    font-family: 'Syne', sans-serif;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+
+  .time-indicator::before {
+    content: '';
+    width: 8px; height: 8px;
+    background: var(--green);
+    border-radius: 50%;
+    box-shadow: 0 0 8px var(--green);
+    animation: pulse 1.5s infinite;
+    flex-shrink: 0;
+  }
+
+  .empty-assignments {
+    padding: 32px 20px;
+    text-align: center;
+    color: var(--muted);
+    font-size: 13px;
+  }
+
+  .empty-assignments .emoji { font-size: 32px; display: block; margin-bottom: 8px; }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { height: 4px; width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+  /* Fade in */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(12px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .class-card { animation: fadeUp 0.3s ease both; }
+  .class-card:nth-child(1) { animation-delay: 0.05s; }
+  .class-card:nth-child(2) { animation-delay: 0.10s; }
+  .class-card:nth-child(3) { animation-delay: 0.15s; }
+  .class-card:nth-child(4) { animation-delay: 0.20s; }
+  .class-card:nth-child(5) { animation-delay: 0.25s; }
+  .class-card:nth-child(6) { animation-delay: 0.30s; }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <header>
+    <div class="logo">Student<span>OS</span></div>
+    <div class="header-right">
+      <div class="date-badge" id="dateBadge">Loading…</div>
+    </div>
+  </header>
+
+  <!-- Day Navigation -->
+  <nav class="day-nav" id="dayNav"></nav>
+
+  <div class="main-grid">
+    <!-- Left: Timetable -->
+    <div>
+      <div class="section-header">
+        <div class="section-title">
+          <span class="dot"></span>
+          Today's Classes
+        </div>
+        <span class="badge" id="classCount">0 classes</span>
+      </div>
+      <div class="time-indicator" id="currentTimeDisplay"></div>
+      <div class="classes-list" id="classesList"></div>
+    </div>
+
+    <!-- Right: Assignments + Stats -->
+    <div class="right-panel">
+
+      <!-- Stats -->
+      <div class="stats-row">
+        <div class="stat-card">
+          <div class="stat-num" id="statTotal" style="color:var(--accent)">0</div>
+          <div class="stat-label">Total Tasks</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-num" id="statDone" style="color:var(--green)">0</div>
+          <div class="stat-label">Completed</div>
+        </div>
+      </div>
+
+      <div class="progress-wrap">
+        <div class="progress-label">
+          <span>Assignment Progress</span>
+          <span id="progressPct">0%</span>
+        </div>
+        <div class="progress-bar">
+          <div class="progress-fill" id="progressFill" style="width:0%"></div>
+        </div>
+      </div>
+
+      <!-- Assignments -->
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-title">📋 Assignments</div>
+          <button class="add-btn" onclick="openModal()">+ Add</button>
+        </div>
+        <div class="assignment-list" id="assignmentList"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal -->
+<div class="modal-overlay" id="modalOverlay" onclick="handleOverlayClick(event)">
+  <div class="modal">
+    <h2>New Assignment <button onclick="closeModal()">✕</button></h2>
+    <div class="form-group">
+      <label class="form-label">Task Title</label>
+      <input type="text" class="form-input" id="taskTitle" placeholder="e.g. Write chapter summary…">
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Subject</label>
+        <select class="form-input" id="taskSubject">
+          <option>Mathematics</option>
+          <option>Physics</option>
+          <option>Chemistry</option>
+          <option>Computer Science</option>
+          <option>English</option>
+          <option>Biology</option>
+          <option>History</option>
+          <option>Other</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Due Date</label>
+        <input type="date" class="form-input" id="taskDue">
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Priority</label>
+      <select class="form-input" id="taskPriority">
+        <option value="normal">Normal</option>
+        <option value="urgent">Urgent</option>
+        <option value="low">Low</option>
+      </select>
+    </div>
+    <button class="submit-btn" onclick="addAssignment()">Save Assignment</button>
+  </div>
+</div>
+
+<script>
+// ─── DATA ────────────────────────────────────────────────────────────────────
+
+const SUBJECT_COLORS = {
+  'Mathematics':    '#7b6ef6',
+  'Physics':        '#4ecdc4',
+  'Chemistry':      '#f06fa0',
+  'Computer Science': '#ffd166',
+  'English':        '#56cfb2',
+  'Biology':        '#a8edaa',
+  'History':        '#f4a261',
+  'Other':          '#aaa',
+};
+
+const DAYS = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+const SHORT_DAYS = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+
+// Sample timetable data
+const TIMETABLE = {
+  Monday: [
+    { time: '08:00', end: '09:00', name: 'Mathematics',     teacher: 'Mr. Khan',    room: 'B-204', type: 'Lecture' },
+    { time: '09:15', end: '10:15', name: 'Physics',         teacher: 'Ms. Raza',    room: 'Lab-1', type: 'Lab' },
+    { time: '10:30', end: '11:30', name: 'English',         teacher: 'Ms. Siddiqui',room: 'A-101', type: 'Lecture' },
+    { time: '13:00', end: '14:00', name: 'Computer Science',teacher: 'Mr. Ali',     room: 'C-Lab', type: 'Practical' },
+    { time: '14:15', end: '15:15', name: 'History',         teacher: 'Ms. Fatima',  room: 'A-203', type: 'Lecture' },
+  ],
+  Tuesday: [
+    { time: '08:00', end: '09:00', name: 'Chemistry',       teacher: 'Mr. Qureshi', room: 'Lab-2', type: 'Lab' },
+    { time: '09:15', end: '10:15', name: 'Mathematics',     teacher: 'Mr. Khan',    room: 'B-204', type: 'Lecture' },
+    { time: '11:00', end: '12:00', name: 'Biology',         teacher: 'Dr. Naqvi',   room: 'B-105', type: 'Lecture' },
+    { time: '13:30', end: '14:30', name: 'English',         teacher: 'Ms. Siddiqui',room: 'A-101', type: 'Seminar' },
+  ],
+  Wednesday: [
+    { time: '08:30', end: '09:30', name: 'Physics',         teacher: 'Ms. Raza',    room: 'B-301', type: 'Lecture' },
+    { time: '10:00', end: '11:00', name: 'Computer Science',teacher: 'Mr. Ali',     room: 'C-Lab', type: 'Lecture' },
+    { time: '11:15', end: '12:15', name: 'Mathematics',     teacher: 'Mr. Khan',    room: 'B-204', type: 'Tutorial' },
+    { time: '14:00', end: '15:30', name: 'Biology',         teacher: 'Dr. Naqvi',   room: 'Lab-3', type: 'Lab' },
+  ],
+  Thursday: [
+    { time: '08:00', end: '09:00', name: 'History',         teacher: 'Ms. Fatima',  room: 'A-203', type: 'Lecture' },
+    { time: '09:15', end: '10:15', name: 'Chemistry',       teacher: 'Mr. Qureshi', room: 'B-102', type: 'Lecture' },
+    { time: '12:00', end: '13:00', name: 'English',         teacher: 'Ms. Siddiqui',room: 'A-101', type: 'Lecture' },
+    { time: '14:00', end: '15:00', name: 'Physics',         teacher: 'Ms. Raza',    room: 'Lab-1', type: 'Lab' },
+    { time: '15:15', end: '16:15', name: 'Computer Science',teacher: 'Mr. Ali',     room: 'C-Lab', type: 'Practical' },
+  ],
+  Friday: [
+    { time: '08:00', end: '09:30', name: 'Mathematics',     teacher: 'Mr. Khan',    room: 'B-204', type: 'Lecture' },
+    { time: '10:00', end: '11:00', name: 'Biology',         teacher: 'Dr. Naqvi',   room: 'B-105', type: 'Tutorial' },
+    { time: '11:15', end: '12:15', name: 'Chemistry',       teacher: 'Mr. Qureshi', room: 'Lab-2', type: 'Lab' },
+  ],
+  Saturday: [],
+  Sunday:   [],
+};
+
+// Load or init state
+let state = JSON.parse(localStorage.getItem('studentos_v2') || 'null') || {
+  assignments: [
+    { id: 1, title: 'Complete Chapter 5 exercises', subject: 'Mathematics', due: getTomorrow(), priority: 'urgent', done: false },
+    { id: 2, title: 'Lab report — Thermodynamics experiment', subject: 'Physics', due: getNextWeek(), priority: 'normal', done: false },
+    { id: 3, title: 'Essay: Causes of World War I', subject: 'History', due: getNextWeek(), priority: 'normal', done: true },
+    { id: 4, title: 'Read Chapter 7 of Frankenstein', subject: 'English', due: getTomorrow(), priority: 'low', done: false },
+  ],
+  activeDay: new Date().getDay(),
+};
+
+function saveState() {
+  localStorage.setItem('studentos_v2', JSON.stringify(state));
+}
+
+function getTomorrow() {
+  const d = new Date(); d.setDate(d.getDate() + 1);
+  return d.toISOString().slice(0,10);
+}
+
+function getNextWeek() {
+  const d = new Date(); d.setDate(d.getDate() + 7);
+  return d.toISOString().slice(0,10);
+}
+
+// ─── RENDER ──────────────────────────────────────────────────────────────────
+
+function renderAll() {
+  renderDate();
+  renderDayNav();
+  renderClasses();
+  renderAssignments();
+  renderStats();
+}
+
+function renderDate() {
+  const now = new Date();
+  const opts = { weekday:'long', year:'numeric', month:'long', day:'numeric' };
+  document.getElementById('dateBadge').innerHTML =
+    `<strong>${now.toLocaleDateString('en-PK', opts)}</strong>`;
+}
+
+function renderDayNav() {
+  const now = new Date();
+  const todayIdx = now.getDay();
+  // Build week centered around today
+  const nav = document.getElementById('dayNav');
+  nav.innerHTML = '';
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(now);
+    d.setDate(now.getDate() - todayIdx + i);
+    const btn = document.createElement('button');
+    btn.className = 'day-btn' + (i === state.activeDay ? ' active' : '');
+    const classes = TIMETABLE[DAYS[i]] || [];
+    btn.innerHTML = `<span class="day-name">${SHORT_DAYS[i]}</span><span class="day-num">${d.getDate()}</span>`;
+    btn.title = `${classes.length} class${classes.length !== 1 ? 'es' : ''}`;
+    btn.addEventListener('click', () => { state.activeDay = i; saveState(); renderAll(); });
+    nav.appendChild(btn);
+  }
+}
+
+function timeToMins(t) {
+  const [h,m] = t.split(':').map(Number); return h*60+m;
+}
+
+function formatTime12(t) {
+  const [h,m] = t.split(':').map(Number);
+  const ampm = h >= 12 ? 'PM' : 'AM';
+  const hh = ((h - 1 + 12) % 12) + 1;
+  return `${hh}:${String(m).padStart(2,'0')}<span style="font-size:10px;color:var(--muted)">${ampm}</span>`;
+}
+
+function renderClasses() {
+  const dayName = DAYS[state.activeDay];
+  const classes = TIMETABLE[dayName] || [];
+  const list = document.getElementById('classesList');
+  const count = document.getElementById('classCount');
+  const timeDisp = document.getElementById('currentTimeDisplay');
+
+  count.textContent = `${classes.length} class${classes.length !== 1 ? 'es' : ''}`;
+
+  const now = new Date();
+  const nowMins = now.getHours()*60 + now.getMinutes();
+  const isToday = state.activeDay === now.getDay();
+  timeDisp.textContent = isToday
+    ? `Live — ${now.toLocaleTimeString('en-PK', {hour:'2-digit', minute:'2-digit'})}`
+    : '';
+
+  list.innerHTML = '';
+
+  if (classes.length === 0) {
+    list.innerHTML = `<div class="no-classes"><span class="emoji">🎉</span>No classes scheduled — enjoy your day!</div>`;
+    return;
+  }
+
+  classes.forEach(cls => {
+    const startM = timeToMins(cls.time);
+    const endM   = timeToMins(cls.end);
+    const isNow  = isToday && nowMins >= startM && nowMins < endM;
+    const color  = SUBJECT_COLORS[cls.name] || '#7b6ef6';
+
+    const card = document.createElement('div');
+    card.className = 'class-card' + (isNow ? ' active-now' : '');
+    card.style.setProperty('--card-color', color);
+
+    card.innerHTML = `
+      ${isNow ? '<span class="active-now-tag">▶ NOW</span>' : ''}
+      <div class="class-time">
+        <div class="time-start">${formatTime12(cls.time)}</div>
+        <div class="time-end">– ${cls.end}</div>
+      </div>
+      <div class="class-info">
+        <div class="class-name">${cls.name}</div>
+        <div class="class-meta">
+          <span>👤 ${cls.teacher}</span>
+          <span>📍 ${cls.room}</span>
+        </div>
+      </div>
+      <div class="class-right">
+        <span class="class-type-tag">${cls.type}</span>
+      </div>
+    `;
+    list.appendChild(card);
+  });
+}
+
+function renderAssignments() {
+  const list = document.getElementById('assignmentList');
+  const assigns = state.assignments;
+
+  if (assigns.length === 0) {
+    list.innerHTML = `<div class="empty-assignments"><span class="emoji">✅</span>No assignments yet!</div>`;
+    return;
+  }
+
+  // Sort: undone first, urgent first, then by due date
+  const sorted = [...assigns].sort((a,b) => {
+    if (a.done !== b.done) return a.done ? 1 : -1;
+    if (a.priority === 'urgent' && b.priority !== 'urgent') return -1;
+    if (b.priority === 'urgent' && a.priority !== 'urgent') return 1;
+    return (a.due || '') < (b.due || '') ? -1 : 1;
+  });
+
+  list.innerHTML = '';
+  sorted.forEach(a => {
+    const item = document.createElement('div');
+    item.className = 'assignment-item' + (a.done ? ' done' : '');
+
+    const today = new Date().toISOString().slice(0,10);
+    const isUrgent = a.due && a.due <= today && !a.done;
+    const color = SUBJECT_COLORS[a.subject] || '#aaa';
+    const dueStr = a.due ? formatDue(a.due) : '';
+
+    item.innerHTML = `
+      <div class="check-box ${a.done ? 'checked' : ''}" onclick="toggleAssignment(${a.id})"></div>
+      <div class="assignment-content">
+        <div class="assignment-title">${a.title}</div>
+        <div class="assignment-footer">
+          <span class="subject-tag" style="background:${color}22;color:${color};border:1px solid ${color}44">${a.subject}</span>
+          ${dueStr ? `<span class="due-tag ${isUrgent ? 'urgent' : ''}">📅 ${dueStr}</span>` : ''}
+          ${a.priority === 'urgent' ? '<span style="font-size:10px;color:var(--red);font-family:Syne,sans-serif;font-weight:700">URGENT</span>' : ''}
+          <button class="del-btn" onclick="deleteAssignment(${a.id})" title="Delete">✕</button>
+        </div>
+      </div>
+    `;
+    list.appendChild(item);
+  });
+}
+
+function formatDue(dateStr) {
+  const d = new Date(dateStr + 'T00:00:00');
+  const today = new Date(); today.setHours(0,0,0,0);
+  const diff = Math.round((d - today) / 86400000);
+  if (diff < 0) return `${Math.abs(diff)}d overdue`;
+  if (diff === 0) return 'Due today';
+  if (diff === 1) return 'Due tomorrow';
+  return `Due in ${diff}d`;
+}
+
+function renderStats() {
+  const total = state.assignments.length;
+  const done  = state.assignments.filter(a => a.done).length;
+  const pct   = total ? Math.round((done/total)*100) : 0;
+
+  document.getElementById('statTotal').textContent = total;
+  document.getElementById('statDone').textContent  = done;
+  document.getElementById('progressPct').textContent = pct + '%';
+  document.getElementById('progressFill').style.width = pct + '%';
+}
+
+// ─── ACTIONS ─────────────────────────────────────────────────────────────────
+
+function toggleAssignment(id) {
+  const a = state.assignments.find(x => x.id === id);
+  if (a) { a.done = !a.done; saveState(); renderAssignments(); renderStats(); }
+}
+
+function deleteAssignment(id) {
+  state.assignments = state.assignments.filter(x => x.id !== id);
+  saveState(); renderAssignments(); renderStats();
+}
+
+function openModal() {
+  const today = new Date().toISOString().slice(0,10);
+  document.getElementById('taskDue').value = getTomorrow();
+  document.getElementById('taskTitle').value = '';
+  document.getElementById('modalOverlay').classList.add('open');
+  setTimeout(() => document.getElementById('taskTitle').focus(), 100);
+}
+
+function closeModal() {
+  document.getElementById('modalOverlay').classList.remove('open');
+}
+
+function handleOverlayClick(e) {
+  if (e.target === document.getElementById('modalOverlay')) closeModal();
+}
+
+function addAssignment() {
+  const title = document.getElementById('taskTitle').value.trim();
+  if (!title) { document.getElementById('taskTitle').focus(); return; }
+
+  const newA = {
+    id: Date.now(),
+    title,
+    subject:  document.getElementById('taskSubject').value,
+    due:      document.getElementById('taskDue').value,
+    priority: document.getElementById('taskPriority').value,
+    done: false,
+  };
+  state.assignments.unshift(newA);
+  saveState();
+  closeModal();
+  renderAssignments();
+  renderStats();
+}
+
+// Keyboard shortcut
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') closeModal();
+  if ((e.ctrlKey || e.metaKey) && e.key === 'n') { e.preventDefault(); openModal(); }
+});
+
+// ─── INIT ────────────────────────────────────────────────────────────────────
+
+renderAll();
+// Refresh clock every minute
+setInterval(() => { renderDate(); renderClasses(); }, 60000);
+</script>
+</body>
+</html>
